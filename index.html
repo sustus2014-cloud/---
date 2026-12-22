@@ -33,7 +33,7 @@ input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;
 .botDelPkg{background:#ffe6e6;border:0;padding:4px 10px;border-radius:8px;font-weight:800;margin-right:8px}
 .botMovePkg{background:#fff;border:1px solid #2563eb;color:#2563eb;padding:4px 8px;border-radius:8px;font-weight:800;margin-right:4px}
 </style></head>
-<!-- ===== בוט חבילות - להדביק לפני </body> ===== -->
+<!-- ===== בוט חבילות ===== -->
 <div id="botBox" style="margin:12px;padding:14px;background:#fff;border:2px solid #2563eb;border-radius:16px">
   <div style="font-weight:800">🎙️ בוט חבילות - מדבר איתך</div>
   <small>תדבר חופשי: "בוקר טוב" / "חבילה למשה הרצל 12" / "כמה חבילות יש לי?"</small>
@@ -42,6 +42,7 @@ input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;
   <button onclick="askBotPkg()" style="background:#2563eb;color:#fff;border:0;padding:14px;border-radius:12px;font-weight:800;font-size:16px;width:100%;margin-top:8px">💬 שלח לבוט</button>
   <button onclick="startVoicePkg()" style="background:#111;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:800;font-size:15px;width:100%;margin-top:8px">🎤 דבר אליי בקול</button>
   <button onclick="sortBotPkgByRoute()" style="background:#25D366;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:800;font-size:15px;width:100%;margin-top:8px">🗺️ סדר לי מסלול הכי טוב ויעיל</button>
+  <button onclick="transferBotToParcels()" style="background:#c5a54b;color:#fff;border:0;padding:14px;border-radius:12px;font-weight:800;font-size:16px;width:100%;margin-top:8px">📦 העבר הכל לקו היום + מפה</button>
   <button onclick="clearBotPkg()" style="background:#fff;color:#111;border:1px solid #ddd;padding:10px;border-radius:12px;font-weight:800;font-size:14px;width:100%;margin-top:8px">🗑 נקה רשימת בוקר</button>
   <div style="margin-top:10px"><b>📦 רשימת חבילות להיום:</b><div id="botListPkg">עוד ריקה</div></div>
 </div>
@@ -83,6 +84,27 @@ function sortBotPkgByRoute(){
   document.getElementById('botAnswerPkg').textContent='סידרתי לך מסלול הכי יעיל לפי רחובות בחריש - כל רחוב ביחד, מהמספר הנמוך לגבוה. תבדוק אם הסדר נוח לך, ואם צריך תזיז עם החצים 🔼🔽';
   try{let u=new SpeechSynthesisUtterance('סידרתי לך מסלול הכי יעיל, כל רחוב ביחד.');u.lang='he-IL';speechSynthesis.speak(u);}catch(e){}
 }
+function transferBotToParcels(){
+  if(packagesBot.length===0){ alert('רשימת הבוט ריקה - תקריא לי חבילות קודם'); return; }
+  if(typeof parcels==='undefined'){ alert('רגע, האפליקציה עוד נטענת - תנסה שוב בעוד שנייה'); return; }
+  let count=packagesBot.length;
+  packagesBot.forEach((p)=>{
+    let txt=p.text.trim();
+    let parts=txt.split(' ');
+    let name=parts[0]||'חבילה';
+    let address=txt;
+    let base={lat:32.45917,lng:35.04278};
+    try{ if(typeof getStreetBase==='function') base=getStreetBase(address); }catch(e){}
+    parcels.push({type:'חבילה',name:name,address:address,phone:'',lat:base.lat+Math.random()*0.002,lng:base.lng+Math.random()*0.002,done:false});
+  });
+  packagesBot=[];
+  renderBotPkg();
+  try{ saveParcels(); render(); }catch(e){}
+  document.getElementById('botAnswerPkg').textContent='העברתי '+count+' חבילות לקו היום ✅ עכשיו אתה רואה אותן על המפה!';
+  try{let u=new SpeechSynthesisUtterance('העברתי '+count+' חבילות לקו היום, עכשיו אתה רואה אותן על המפה');u.lang='he-IL';speechSynthesis.speak(u);}catch(e){}
+  alert('✅ העברתי '+count+' חבילות לקו היום! עכשיו תראה אותן על המפה.');
+  try{ go(1,document.querySelectorAll('.nav div')[0]); }catch(e){}
+}
 function delBotPkgItem(i){
   let name=packagesBot[i] ? packagesBot[i].text : '';
   if(confirm('למחוק את החבילה: '+name+'?')){
@@ -105,6 +127,10 @@ function answerBotPkg(msg){
     let left=packagesBot.filter(p=>!p.done).length;
     return `יש לך ${packagesBot.length} חבילות בסך הכל, ${left} עוד לא נמסרו. הנה הן: `+packagesBot.map((p,i)=>(i+1)+'. '+p.text+(p.done?' - נמסרה ✅':'')).join(', ');
   }
+  if(low.includes('העבר לקו היום')||low.includes('תעביר לקו היום')||low.includes('העבר הכל')||low.includes('שלח למפה')||low.includes('תעביר למפה')){
+    transferBotToParcels();
+    return 'מעביר הכל לקו היום...';
+  }
   if(low.includes('סדר לי מסלול')||low.includes('סדר את הרשימה')||low.includes('סדר מסלול')||low.includes('תסדר לי')){
     sortBotPkgByRoute();
     return 'סידרתי לך מסלול הכי יעיל לפי רחובות בחריש. תבדוק אם הסדר נוח לך.';
@@ -123,8 +149,8 @@ function answerBotPkg(msg){
     if(idx===packagesBot.length-1) return 'זו כבר האחרונה ברשימה.';
     return 'לא מצאתי את "'+target+'".';
   }
-  if(low.includes('מחק את')||low.includes('תמחק את')||low.includes('תמחק')||low.includes('תוריד את')||low.includes('תוריד')){
-    let target=m.replace('תמחק את','').replace('מחק את','').replace('תמחק','').replace('תוריד את','').replace('תוריד','').replace('חבילה של','').replace('חבילה ל','').replace('חבילה','').trim();
+  if(low.includes('מחק את')||low.includes('תמחק את')||low.includes('תמחק')){
+    let target=m.replace('תמחק את','').replace('מחק את','').replace('תמחק','').replace('חבילה של','').replace('חבילה ל','').replace('חבילה','').trim();
     if(!target) return 'איזו חבילה למחוק? תגיד למשל "תמחק את החבילה של משה"';
     let idx=packagesBot.findIndex(p=>p.text.includes(target)||target.includes(p.text));
     if(idx>=0){let removed=packagesBot.splice(idx,1)[0];renderBotPkg();return 'מחקתי את החבילה: '+removed.text+'. נשארו '+packagesBot.length+' חבילות.';}
@@ -132,17 +158,13 @@ function answerBotPkg(msg){
   }
   if(low.includes('מחק הכל')||low.includes('נקה רשימה')){packagesBot=[];renderBotPkg();return 'מחקתי הכל. רשימה נקייה.';}
 
-  // מסרתי - מסמן כנמסרה
   if(low.includes('מסרתי')||low.includes('נמסר')||low.includes('סיימתי')){
-    let found=packagesBot.find(p=>m.includes(p.text.split(' ')[0]) || p.text.includes(m.replace(/מסרתי|נמסר|סיימתי|ל/g,'').trim()));
-    // חיפוש פשוט לפי שם
     let name=m.replace(/מסרתי|נמסר|סיימתי|ל/g,'').trim();
     let f2=packagesBot.find(p=>p.text.includes(name) && !p.done);
     if(f2){f2.done=true;renderBotPkg();return `סימנתי את החבילה של ${name} כנמסרה ✅ כל הכבוד! נשארו ${packagesBot.filter(p=>!p.done).length} חבילות.`;}
     return 'למי מסרת? תגיד למשל "מסרתי למשה"';
   }
 
-  // כמה חבילות עם פסיק - מפצל לבד
   if(m.includes(',')){
     let parts=m.split(',').map(s=>s.trim()).filter(Boolean);
     parts.forEach(p=>packagesBot.push({text:p,done:false}));
@@ -150,7 +172,6 @@ function answerBotPkg(msg){
     return `הוספתי ${parts.length} חבילות: ${parts.join(', ')}. יש לך עכשיו ${packagesBot.length} חבילות. מה עוד?`;
   }
 
-  // חבילה בודדת - "חבילה למשה הרצל 12" או "משה הרצל 12"
   if(m.length>2 && m.split(' ').length<=6){
     let clean=m.replace(/חבילה ל|חבילה/g,'').trim();
     packagesBot.push({text:clean,done:false});
