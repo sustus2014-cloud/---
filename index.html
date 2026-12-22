@@ -31,6 +31,95 @@ input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;
 .nextBtn{margin:0 16px;background:#4285F4;color:#fff;border:0;padding:14px;border-radius:12px;font-weight:800;font-size:16px;width:calc(100% - 32px)}
 .installBar{background:#111;color:#fff;padding:12px 16px;margin:8px 16px;border-radius:12px;display:none;justify-content:space-between;align-items:center}.installBar button{background:#c5a54b;border:0;color:#fff;padding:8px 14px;border-radius:8px;font-weight:800}
 </style></head>
+<!-- ===== בוט חבילות - להדביק לפני </body> ===== -->
+<div id="botBox" style="margin:12px;padding:14px;background:#fff;border:2px solid #2563eb;border-radius:16px">
+  <div style="font-weight:800">🎙️ בוט חבילות - מדבר איתך</div>
+  <small>תדבר חופשי: "בוקר טוב" / "חבילה למשה הרצל 12" / "כמה חבילות יש לי?"</small>
+  <div id="botAnswerPkg" style="background:#eff6ff;border-radius:12px;padding:12px;margin:8px 0;min-height:60px;font-size:16px">היי גיא 👋 כמה חבילות יש לנו היום? תקריא לי ואני מסדר לך הכל.</div>
+  <input id="botInputPkg" placeholder="כתוב פה... חבילה למשה הרצל 12" style="width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;font-size:15px">
+  <button onclick="askBotPkg()" style="background:#2563eb;color:#fff;border:0;padding:14px;border-radius:12px;font-weight:800;font-size:16px;width:100%;margin-top:8px">💬 שלח לבוט</button>
+  <button onclick="startVoicePkg()" style="background:#111;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:800;font-size:15px;width:100%;margin-top:8px">🎤 דבר אליי בקול</button>
+  <button onclick="clearBotPkg()" style="background:#fff;color:#111;border:1px solid #ddd;padding:10px;border-radius:12px;font-weight:800;font-size:14px;width:100%;margin-top:8px">🗑 נקה רשימת בוקר</button>
+  <div style="margin-top:10px"><b>📦 רשימת חבילות להיום:</b><div id="botListPkg">עוד ריקה</div></div>
+</div>
+
+<script>
+let packagesBot = [];
+function renderBotPkg(){
+  let el=document.getElementById('botListPkg');
+  if(!el) return;
+  if(packagesBot.length===0){el.innerHTML='עוד ריקה';return;}
+  el.innerHTML=packagesBot.map((p,i)=>(i+1)+'. '+(p.done?'✅ ':'📦 ')+p.text).join('<br>');
+}
+function clearBotPkg(){packagesBot=[];renderBotPkg();document.getElementById('botAnswerPkg').textContent='מחקתי הכל. רשימה נקייה, תקריא לי חבילות מהתחלה?';}
+
+function answerBotPkg(msg){
+  let m=msg.trim(); let low=m.toLowerCase();
+
+  if(low.includes('בוקר טוב')) return 'בוקר טוב גיא! יאללה מתחילים? כמה חבילות יש לנו היום? תקריא לי ואני מסדר.';
+  if(low.includes('שלום')||low.includes('היי')||low.includes('אהלן')) return 'היי גיא, מה נשמע? תקריא לי חבילות ואני בונה לך רשימה מסודרת.';
+  if(low.includes('מה נשמע')||low.includes('מה קורה')) return 'הכל טוב, מוכן לעבודה. מה החבילה הראשונה?';
+  if(low.includes('תודה')) return 'בכיף גיא, בשביל זה אני פה.';
+  if(low.includes('כמה חבילות')||low.includes('מה הרשימה')||low.includes('מה יש לי')){
+    if(packagesBot.length===0) return 'אין חבילות עדיין. תקריא לי חבילה ראשונה.';
+    let left=packagesBot.filter(p=>!p.done).length;
+    return `יש לך ${packagesBot.length} חבילות בסך הכל, ${left} עוד לא נמסרו. הנה הן: `+packagesBot.map((p,i)=>(i+1)+'. '+p.text+(p.done?' - נמסרה ✅':'')).join(', ');
+  }
+  if(low.includes('מחק הכל')||low.includes('נקה רשימה')){packagesBot=[];renderBotPkg();return 'מחקתי הכל. רשימה נקייה.';}
+
+  // מסרתי - מסמן כנמסרה
+  if(low.includes('מסרתי')||low.includes('נמסר')||low.includes('סיימתי')){
+    let found=packagesBot.find(p=>m.includes(p.text.split(' ')[0]) || p.text.includes(m.replace(/מסרתי|נמסר|סיימתי|ל/g,'').trim()));
+    // חיפוש פשוט לפי שם
+    let name=m.replace(/מסרתי|נמסר|סיימתי|ל/g,'').trim();
+    let f2=packagesBot.find(p=>p.text.includes(name) && !p.done);
+    if(f2){f2.done=true;renderBotPkg();return `סימנתי את החבילה של ${name} כנמסרה ✅ כל הכבוד! נשארו ${packagesBot.filter(p=>!p.done).length} חבילות.`;}
+    return 'למי מסרת? תגיד למשל "מסרתי למשה"';
+  }
+
+  // כמה חבילות עם פסיק - מפצל לבד
+  if(m.includes(',')){
+    let parts=m.split(',').map(s=>s.trim()).filter(Boolean);
+    parts.forEach(p=>packagesBot.push({text:p,done:false}));
+    renderBotPkg();
+    return `הוספתי ${parts.length} חבילות: ${parts.join(', ')}. יש לך עכשיו ${packagesBot.length} חבילות. מה עוד?`;
+  }
+
+  // חבילה בודדת - "חבילה למשה הרצל 12" או "משה הרצל 12"
+  if(m.length>2 && m.split(' ').length<=6){
+    let clean=m.replace(/חבילה ל|חבילה/g,'').trim();
+    packagesBot.push({text:clean,done:false});
+    renderBotPkg();
+    return `הוספתי חבילה: ${clean}. יש לך ${packagesBot.length} חבילות. מה הבאה?`;
+  }
+
+  return 'שמעתי אותך. אם זו חבילה, פשוט תגיד "חבילה למשה הרצל 12" ואני אוסיף לבד. לשמיעת הרשימה תגיד "כמה חבילות יש לי?"';
+}
+function askBotPkg(){
+  let inp=document.getElementById('botInputPkg');
+  let txt=inp.value.trim(); if(!txt) return;
+  let ans=answerBotPkg(txt);
+  document.getElementById('botAnswerPkg').textContent=ans;
+  try{let u=new SpeechSynthesisUtterance(ans);u.lang='he-IL';speechSynthesis.speak(u);}catch(e){}
+  inp.value='';
+}
+function startVoicePkg(){
+  let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR) return alert('הדפדפן לא תומך בקול - תכתוב לי, זה עובד אותו דבר');
+  let rec=new SR(); rec.lang='he-IL';
+  document.getElementById('botAnswerPkg').textContent='🎤 מקשיב... דבר אליי...';
+  rec.onresult=function(e){
+    let txt=e.results[0][0].transcript;
+    let ans=answerBotPkg(txt);
+    document.getElementById('botAnswerPkg').textContent='שמעתי: "'+txt+'"\n'+ans;
+    try{let u=new SpeechSynthesisUtterance(ans);u.lang='he-IL';speechSynthesis.speak(u);}catch(err){}
+  };
+  rec.start();
+}
+document.getElementById('botInputPkg').addEventListener('keydown',function(e){if(e.key==='Enter') askBotPkg();});
+renderBotPkg();
+</script>
+<!-- ===== סוף בוט חבילות ===== -->
 <body>
 <div class="h"><div><div class="big">Sus-Tus <span class="gold">PRO</span><br>חלוקת חבילות יומית</div><small>סוס-טוס | גיא - 052-8671331</small></div><div style="text-align:left"><b>📦 חריש</b><br><a href="tel:+972528671331" style="color:#fff;font-weight:800">📞 052-8671331</a></div></div>
 <div id="installBar" class="installBar"><span>📱 <b>התקן כאפליקציה</b> - אייקון על המסך</span><button id="installBtn">התקן</button></div>
